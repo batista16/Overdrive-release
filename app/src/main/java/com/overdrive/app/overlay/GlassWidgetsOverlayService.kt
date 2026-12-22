@@ -2120,7 +2120,8 @@ class GlassWidgetsOverlayService : Service() {
                 main.post { road = r; bindRoad(animate = true); bindCustom(animate = true) }
             }
         }
-        val hide = s.mode == "home" && !homeVisible()
+        // a popup or the keyboard over the launcher leaves home on top but covers it (#2594)
+        val hide = s.mode == "home" && (!homeVisible() || KeyMapDispatcher.homeCovered())
         if (hide != hiddenSent) {
             hiddenSent = hide
             main.post { homeHidden = hide; refreshStack() }

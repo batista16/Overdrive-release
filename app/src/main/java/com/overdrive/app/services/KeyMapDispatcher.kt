@@ -136,6 +136,7 @@ object KeyMapDispatcher {
     // the home-screen widgets' own reading (see onTopAppChanged), never read by key filtering
     @Volatile private var topApp: TopApp? = null
     @Volatile private var windowEventAtMs = 0L
+    @Volatile private var homeCovered = false
     @Volatile private var lastRefreshKickMs = 0L
     // Separate timestamp for the coarse re-enable poll (see maybeRefreshSlow), so
     // the disabled-state backstop throttles independently of the enabled hot path.
@@ -279,6 +280,14 @@ object KeyMapDispatcher {
     fun onWindowEvent() {
         windowEventAtMs = android.os.SystemClock.elapsedRealtime()
     }
+
+    /** The keyboard or a focused system popup is over the main screen (see [GlassHomeRule.coveredByWindow]). */
+    fun onHomeCoverChanged(covered: Boolean) {
+        homeCovered = covered
+    }
+
+    /** False when the accessibility service isn't running: unknown never hides the widgets. */
+    fun homeCovered(): Boolean = homeCovered
 
     /** Last top-app reading from the accessibility service; null when it isn't running. */
     fun topApp(): TopApp? = topApp
@@ -983,6 +992,7 @@ object KeyMapDispatcher {
         foregroundPackage = null
         topApp = null
         windowEventAtMs = 0L
+        homeCovered = false
     }
 
     /**

@@ -53,4 +53,20 @@ class GlassHomeRuleTest {
         // any app in Home Screen mode
         assertTrue(GlassHomeRule.awayFromScreen(homeHidden = true, ourHomeInFront = false))
     }
+
+    // #2594: the status bar's Wi-Fi popup and its keyboard open over the launcher without changing the top activity
+    @Test
+    fun aKeyboardOrFocusedSystemPopupCoversHome() {
+        assertTrue(GlassHomeRule.coveredByWindow(imeShown = true, focusedIsSystem = false, focusedIsOurs = false))
+        assertTrue(GlassHomeRule.coveredByWindow(imeShown = false, focusedIsSystem = true, focusedIsOurs = false))
+        assertTrue(GlassHomeRule.coveredByWindow(imeShown = true, focusedIsSystem = true, focusedIsOurs = false))
+    }
+
+    @Test
+    fun nothingOverHomeOrOurOwnWindowFocusedStillShows() {
+        assertFalse(GlassHomeRule.coveredByWindow(imeShown = false, focusedIsSystem = false, focusedIsOurs = false))
+        // arrange mode, or an editor typing into a widget
+        assertFalse(GlassHomeRule.coveredByWindow(imeShown = true, focusedIsSystem = true, focusedIsOurs = true))
+        assertFalse(GlassHomeRule.coveredByWindow(imeShown = true, focusedIsSystem = false, focusedIsOurs = true))
+    }
 }

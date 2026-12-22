@@ -9,6 +9,7 @@ import android.util.Log;
 import android.view.KeyEvent;
 import android.view.accessibility.AccessibilityEvent;
 import android.view.accessibility.AccessibilityNodeInfo;
+import android.view.accessibility.AccessibilityWindowInfo;
 
 import com.overdrive.app.ui.daemon.DaemonStartupManager;
 import com.overdrive.app.util.DaemonHttpClient;
@@ -235,6 +236,12 @@ public class KeepAliveAccessibilityService extends AccessibilityService {
             } catch (Throwable t) {
                 KeyMapDispatcher.INSTANCE.onTopAppChanged(null, null);
             }
+            trackHomeCover(event);
+            return;
+        }
+        // the keyboard and popups come and go as windows, often without a state change
+        if (type == AccessibilityEvent.TYPE_WINDOWS_CHANGED) {
+            trackHomeCover(event);
             return;
         }
 
@@ -267,6 +274,46 @@ public class KeepAliveAccessibilityService extends AccessibilityService {
         String cls = stringValue(event.getClassName());
         if (pkg != null && !isActivityWindow(pkg, cls)) return;
         KeyMapDispatcher.INSTANCE.onTopAppChanged(pkg, cls);
+    }
+
+    /**
+     * For the home-screen widgets (#2594): the keyboard, or a focused system window such as the status bar's
+     * Wi-Fi popup, opens over the launcher without changing the top activity, so the daemon's foreground
+     * check still reads home. The window list sees them. Unknown reads as uncovered, as before.
+     */
+    private void trackHomeCover(AccessibilityEvent event) {
+        if (android.os.Build.VERSION.SDK_INT >= 33 && event.getDisplayId() != android.view.Display.DEFAULT_DISPLAY) return;
+        boolean covered = false;
+        java.util.List<AccessibilityWindowInfo> windows = null;
+        try {
+            // the main screen's windows (flagRetrieveInteractiveWindows)
+            windows = getWindows();
+            boolean ime = false;
+            AccessibilityWindowInfo focused = null;
+            for (AccessibilityWindowInfo w : windows) {
+                if (w.getType() == AccessibilityWindowInfo.TYPE_INPUT_METHOD) ime = true;
+                if (w.isFocused()) focused = w;
+            }
+            boolean system = focused != null && focused.getType() == AccessibilityWindowInfo.TYPE_SYSTEM;
+            boolean ours = false;
+            if (focused != null && (ime || system)) {
+                AccessibilityNodeInfo root = focused.getRoot();
+                if (root != null) {
+                    ours = getPackageName().equals(stringValue(root.getPackageName()));
+                    try { root.recycle(); } catch (Throwable ignored) { }
+                }
+            }
+            covered = com.overdrive.app.overlay.GlassHomeRule.INSTANCE.coveredByWindow(ime, system, ours);
+        } catch (Throwable t) {
+            covered = false;
+        } finally {
+            if (windows != null) {
+                for (AccessibilityWindowInfo w : windows) {
+                    try { w.recycle(); } catch (Throwable ignored) { }
+                }
+            }
+        }
+        KeyMapDispatcher.INSTANCE.onHomeCoverChanged(covered);
     }
 
     /** Package of the current keyboard, or null. */

@@ -21,6 +21,15 @@ internal object GlassHomeRule {
      */
     fun awayFromScreen(homeHidden: Boolean, ourHomeInFront: Boolean): Boolean = homeHidden || ourHomeInFront
 
+    /**
+     * Something sits over the home screen without becoming the top activity, so the foreground check can't see it:
+     * the keyboard ([imeShown]) or a focused system window ([focusedIsSystem]), such as the status bar's Wi-Fi popup
+     * or the pulled-down shade (#2594). A focused window of OverDrive's own ([focusedIsOurs]) never hides them:
+     * that is the widgets' own arrange mode or an editor typing into them.
+     */
+    fun coveredByWindow(imeShown: Boolean, focusedIsSystem: Boolean, focusedIsOurs: Boolean): Boolean =
+        !focusedIsOurs && (imeShown || focusedIsSystem)
+
     fun accessibilityHome(
         pkg: String?,
         cls: String?,
